@@ -1,0 +1,11 @@
+*.sqlite*
+*.zip
+*.exe
+*.json
+!package.json
+runtime/
+Build/
+.env*
+node_modules/
+*.dll
+*.nupkg

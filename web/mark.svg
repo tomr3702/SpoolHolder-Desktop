@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spool Holder mark" fill-rule="evenodd" stroke="#181818" stroke-width="1.8" stroke-linejoin="round" paint-order="stroke fill">
+  <title>Spool Holder mark</title>
+  <desc>A filament gauge unwinds into a punched tag bearing the initials SH for Spool Holder.</desc>
+  <style>
+    :root { color-scheme: only dark }
+    @media (max-width: 55px) { .sh-full { display: none } }
+  </style>
+  <path fill="#F5F5F5" d="M29.25 58.9898 A27.5 27.5 0 1 1 55.9591 33 L50.9499 33 A22.5 22.5 0 1 0 29.25 53.9875Z M21 31.5a7.5 7.5 0 1 1 15 0a7.5 7.5 0 1 1 -15 0Z M25 31.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z"/>
+  <path fill="#737373" d="M42.3957 18.542 A19 19 0 0 1 47.4407 33 L40.4059 33 A12 12 0 0 0 37.2762 23.316Z"/>
+  <path fill="#F5CB35" d="M42.3957 18.542 A19 19 0 1 0 28.5 50.5 H30.7 Q31.5 50.5 32.1 51.1 L37.1 56.1 Q38 57 39.35 57 H60 Q63 57 63 54 V40 Q63 37 60 37 H39.35 Q38 37 37.1 37.9 L32.1 42.9 Q31.5 43.5 30.7 43.5 H28.5 A12 12 0 1 1 37.2762 23.316 A3.5 3.5 0 0 0 42.3957 18.542Z M35.2 47a2.8 2.8 0 1 1 5.6 0a2.8 2.8 0 1 1 -5.6 0Z"/>
+  <path class="sh-full" fill="#181818" stroke="none" d="M50.72 43.27 L49.45 45.05 Q48.35 44.16 46.94 44.16 Q45.62 44.16 45.62 44.87 C45.62 45.44 46.23 45.59 47.83 45.94 C49.91 46.39 50.92 47.21 50.92 48.85 C50.92 50.74 49.28 51.9 46.96 51.9 Q44.48 51.9 42.78 50.42 L44.13 48.68 Q45.53 49.84 47.13 49.84 Q48.42 49.84 48.42 49.08 C48.42 48.5 47.7 48.32 46.15 47.96 C44.22 47.54 43.13 46.83 43.13 45.1 C43.13 43.26 44.71 42.1 47 42.1 Q49.17 42.1 50.72 43.27 Z M52.29 42.26 H54.69 V45.83 H57.87 V42.26 H60.27 V51.74 H57.87 V47.98 H54.69 V51.74 H52.29 Z"/>
+</svg>
