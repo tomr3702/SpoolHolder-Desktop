@@ -211,6 +211,7 @@ export function results(s,f,layout) {
   const rows=filterReels(s,f)
   const cards=rows.map(r=>card(s,r)).join('')
   return `<div class="results-meta"><small role="status">${rows.length} ${rows.length===1?'reel':'reels'}${f.state==='archive'?' archived':''}</small>
+    ${rows.length && f.state!=='archive'?button('labels','','Labels','plain compact','Preview reel labels'):''}
     ${button('sort','','Clear filters','plain compact','',''+(JSON.stringify(f)===JSON.stringify(defaultFilters())?'hidden':''))}</div>
     <div class="stock-grid ${layout}">${cards}</div>
     ${!cards?(s.reels.length?empty('No matching reels','Try another filter or search by the ID on the reel.',button('sort','','Show all reels','secondary')):

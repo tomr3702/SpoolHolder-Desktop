@@ -365,6 +365,7 @@ function handleInput(el) {
   const form=el.form
   if(!form || saving) return
   const name=el.name
+  if(form.id==='labels') return updateLabels(form,el.name==='all')
   if(form.id==='setup') editingSetup=true
   if(form.id==='setup') {
     $('#setup-kit').hidden=!checked(form,'kit')
@@ -507,6 +508,8 @@ async function handleButton(btn) {
       if(confirm(`Mark ${r.code} empty and archive it? Its profile and ID are kept.`)) return save({type:'archive',id:key,confirm:true},r.code+' archived')
       return
     case 'restoreReel': return show(forms.restoreReelForm(r),{r})
+    case 'labels': return show(forms.labelsPanel(state,view.filterReels(state,filters)))
+    case 'printLabels': return window.print()
     case 'filters': return show(forms.filtersForm(state,filters))
     case 'stock': {
       if(activePage()!=='collection') {
@@ -700,3 +703,26 @@ window.addEventListener('lostpointercapture',event=>{
 })
 window.addEventListener('blur',()=>endDrag())
 window.addEventListener('keydown',event=>{ if(event.key==='Escape') endDrag() })
+
+function updateLabels(form,all) {
+  const boxes=form.querySelectorAll('[name=pick]')
+  const master=form.elements.namedItem('all')
+  if(all) for(const box of boxes) box.checked=master.checked
+  const count=form.querySelectorAll('[name=pick]:checked').length
+  master.checked=count===boxes.length
+  master.indeterminate=count>0 && !master.checked
+  const print=form.querySelector('[data-act=printLabels]')
+  print.disabled=!count
+  print.textContent='Print… ('+count+')'
+}
+
+// The native dialog is fixed to the viewport. Print its selected tags in normal flow.
+window.addEventListener('beforeprint',()=>{
+  const selected=drawer.querySelectorAll('#labels input:checked + .reel-label')
+  if(!selected.length || $('#label-sheet')) return
+  const sheet=document.createElement('div')
+  sheet.id='label-sheet'
+  for(const label of selected) sheet.append(label.cloneNode(true))
+  document.body.append(sheet)
+})
+window.addEventListener('afterprint',()=>$('#label-sheet')?.remove())

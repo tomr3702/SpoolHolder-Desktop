@@ -580,3 +580,20 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   .profile-choice .secondary{max-width:78px;font-size:13px}
 }
 .citation { min-width:0; overflow-wrap:anywhere; user-select:text }
+
+.results-meta{flex-wrap:wrap}
+.label-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(198px,1fr));gap:12px}
+.label-options input:not(:checked)+span{opacity:.45}
+.reel-label{display:grid;align-content:center;justify-items:center;width:44mm;height:22mm;
+  border:.2mm solid #888;padding:1mm 2mm;color:#000;background:white;font:normal 8pt/1.2 Arial,sans-serif}
+.reel-label span{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reel-label span:first-child{font-weight:bold;letter-spacing:.12em;text-transform:uppercase;font-size:7pt}
+.reel-label b{font:700 29pt/1.1 var(--mono);letter-spacing:.04em}
+#label-sheet{display:none}
+@page reelLabels{size:A4 portrait;margin:10mm}
+@media print{
+  html:has(#label-sheet),body:has(#label-sheet){background:white;color-scheme:light;overflow:visible}
+  body:has(#label-sheet)>:not(#label-sheet),body:has(#label-sheet) dialog::backdrop{display:none}
+  #label-sheet{page:reelLabels;display:grid;grid-template-columns:repeat(4,44mm);gap:1mm;justify-content:center}
+  .reel-label{break-inside:avoid}
+}

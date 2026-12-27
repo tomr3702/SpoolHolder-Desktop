@@ -361,7 +361,12 @@ export function previewForm(data) {
   return panel('restore','Review restore',`<p>Exported ${clockText(data.date)}</p>
     <table><thead><tr><th>Inventory</th><th>Now</th><th>Backup</th></tr></thead>
     <tbody>${Object.entries(cols).map(([k,title])=>`<tr><td>${title}</td><td>${data.before[k]}</td><td>${data.after[k]}</td></tr>`).join('')}</tbody></table>
-    ${data.example.length?`<p>Reel IDs include ${data.example.map(e).join(', ')}</p>`:''}
+    <p><strong>Reel IDs including archived stock</strong><br>
+      ${[['added','Added'],['replaced','Replaced'],['removed','Removed']].map(([key,label])=>{
+        const codes=data.changes[key]
+        return e(label)+' ('+codes.length+')'+(codes.length?': '+codes.slice(0,10).map(e).join(', '):'')+
+          (codes.length>10?' … and '+(codes.length-10)+' more':'')
+      }).join('<br>')}</p>
     ${warning('This replaces the entire workshop. A recovery copy is saved automatically on this PC.')}
     <a class="secondary wide" href="/api/export" download>${icon('load')}Download current data</a>
     ${toggle('confirm','Replace my current inventory with this backup','required')}`,submit('Restore inventory'))
@@ -379,3 +384,18 @@ export const catalogueForm=()=>panel('catalogue','Material catalogue',`
   <p>Nozzle / bed · reference ranges and untested points. Name-only entries for Amazon Basics and GIANTARM have no sourced temperatures.</p>
   ${input('query','Search products','','type="search" placeholder="Brand, line or family"')}
   <div id="catalogue-list">${catalogueRows('')}</div>`)
+
+export function labelsPanel(s,rows) {
+  const labels=rows.map(r=>{
+    const p=profile(s,r)
+    return `<label class="tick" title="${e(label(p))}"><input type="checkbox" name="pick" checked>
+      <span class="reel-label"><span>Spool Holder</span><b>${e(r.code)}</b>
+        <span>${e(p.material)} · ${e(p.colour)}</span></span></label>`
+  })
+  return panel('labels','Reel labels',`
+    <p>A4 · 44 × 22 mm · 48 per sheet. Print at 100% with headers and footers off. Cut along the borders.</p>
+    ${toggle('all','Select all matching reels','checked')}
+    <div class="label-options">${labels.join('')}</div>`,
+    button('close','','Cancel','secondary')+
+    button('printLabels','','Print… ('+rows.length+')','primary'))
+}

@@ -109,6 +109,18 @@ function safeHeaders(res) {
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 }
 
+// Restore replaces every record, including archived reels. Compare the
+// visible codes even when two workshops use different internal UUIDs.
+function reelChanges(before,after) {
+  const current=new Set(before.reels.map(r=>r.code))
+  const incoming=new Set(after.reels.map(r=>r.code))
+  return {
+    added:[...incoming].filter(code=>!current.has(code)),
+    replaced:[...incoming].filter(code=>current.has(code)),
+    removed:[...current].filter(code=>!incoming.has(code))
+  }
+}
+
 function workshop(secret) {
   let db
   const tickets=new Map()
@@ -156,7 +168,7 @@ function workshop(secret) {
         if(tickets.size>=4) tickets.delete(tickets.keys().next().value)
         tickets.set(ticket,{inventory,revision:data.revision,expires:Date.now()+600000})
         return send(res,{ticket,before:summary(state.inventory),after:summary(inventory),date:data.backup.exportedAt,
-          configured:inventory.configured,example:inventory.reels.slice(0,5).map(r=>r.code)})
+          changes:reelChanges(state.inventory,inventory)})
       }
       if(path==='/api/restore') {
         const preview=tickets.get(data.ticket)
