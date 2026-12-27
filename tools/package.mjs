@@ -20,7 +20,7 @@ const files=new Map()
 const names=[
   'server.mjs','state.mjs','package.json','README.md','docs/CATALOGUE.md',
   'web/index.html','web/manifest.webmanifest','web/app.js','web/art.js','web/view.js','web/forms.js',
-  'web/guide.js','web/model.js','web/catalogue.js','web/style.css',
+  'web/guide.js','web/model.js','web/catalogue.js','web/lookup.js','web/spooldb.js','web/style.css',
   'web/icon-192.png','web/icon-512.png','web/lockup.svg','web/mark.svg'
 ]
 const blob=name=>git('cat-file','blob',commit+':'+name)

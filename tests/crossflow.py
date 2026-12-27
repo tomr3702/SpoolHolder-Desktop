@@ -37,6 +37,12 @@ def start():
     p=browser.new_page(viewport={'width':980,'height':830})
     p.set_default_timeout(4000)
     p.on('dialog',lambda d:d.accept())
+    def offline(route):
+        if route.request.url.startswith(local+'/'): return route.continue_()
+        errors.append('off-origin request')
+        route.abort()
+    p.route('**/*',offline)
+    p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(local)
     print('Chromium',browser.version)
 def stop():
@@ -64,7 +70,8 @@ def snapshot():
     with sqlite3.connect(db) as con:
         return [con.execute('select * from '+t+' order by id').fetchall() for t in ['inventory','recovery']]
 import fitz
-out=Path('evidence')
+errors=[]
+out=Path(os.getenv('PROOF','evidence'))
 out.mkdir(exist_ok=True)
 def labels(expected,colour,print_sample=False):
     before=snapshot()
@@ -89,6 +96,68 @@ def labels(expected,colour,print_sample=False):
     click('a[href="#settings"]')
     p.wait_for_selector('[data-act=import]')
 
+def offline_features():
+    old=fixture(['P1','G2','U3'],'old profile')
+    inv=old['inventory']
+    inv['aces']=2
+    inv['profiles']=[]
+    for r,(brand,material,location) in zip(inv['reels'],[('JAYO','PLA','ace1-1'),('eSUN','PETG','ace1-2'),('Demo','PC','ace2-3')]):
+        profile=fixture([],'')['inventory']['profiles'][0]
+        profile.update(brand=brand,material=material,variant=material,ace='compatible')
+        inv['profiles'].append(profile)
+        r.update(profile=profile['id'],location=location,life='open')
+    p.wait_for_selector('#setup')
+    assert not p.locator('[data-act=labels]').count()
+    preview(old);commit()
+    assert download('')['inventory']==inv
+    click('a[href="#printer"]')
+    before=snapshot()
+    for width in [1280,320,360]:
+        p.set_viewport_size(dict(width=width,height=760))
+        for unit in [1,2]:
+            click(f'[data-act=drying][data-key="{unit}"]')
+            text=p.locator('#drying').inner_text()
+            assert p.evaluate('''() => {
+                const r=document.querySelector('#drying').getBoundingClientRect()
+                return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
+                  document.documentElement.scrollWidth<=innerWidth && document.querySelector('#drying').scrollWidth<=r.width
+            }'''),width
+            if unit==1:
+                assert '45°C · 6–8 h' in text and 'Needs a separate dryer' in text and 'P1' in text and 'G2' in text and 'U3' not in text,text
+                p.screenshot(path=out/f'ace-{width}.png')
+                p.select_option('[name=dryRating]','unknown')
+                assert 'Hold off heating' in p.inner_text('#dry-summary')
+            else:
+                assert 'Hold off heating' in text and 'U3' in text and 'P1' not in text,text
+            p.keyboard.press('Escape')
+            assert not p.locator('#drying').count()
+    assert before==snapshot()
+    print('PASS independent chambers, partial and unknown, 320/360/1280, read-only')
+    click('a[href="#collection"]')
+    click('[data-act=add]')
+    click('#lookup summary')
+    p.wait_for_selector('[data-act=prefill]')
+    assert '7,021' in p.inner_text('#lookupRows')
+    p.fill('[name=lookupQuery]','3dhojor silk')
+    p.press('[name=lookupQuery]','Enter')
+    assert p.evaluate("document.querySelector('.drawer-body').scrollWidth<=document.querySelector('.drawer-body').clientWidth")
+    p.screenshot(path=out/'lookup.png')
+    p.locator('[data-act=prefill]').filter(has_text='Black Gold').first.click()
+    assert p.input_value('#addReel [name=ace]')=='unknown'
+    colour=p.input_value('#addReel [name=colour]')
+    assert 'Black Gold' in colour and snapshot()==before
+    p.fill('#addReel [name=code]','T7')
+    click('#addReel button[type=submit]')
+    p.wait_for_selector('#addReel',state='hidden')
+    p.reload()
+    click('a[href="#settings"]')
+    saved=download('')['inventory']
+    assert saved['profiles'][:-1]==inv['profiles'] and saved['reels'][:-1]==inv['reels']
+    assert saved['profiles'][-1]['colour']==colour and saved['reels'][-1]['code']=='T7'
+    preview(old);commit()
+    assert download('')['inventory']==inv
+    print('PASS local 7021 lookup, draft, fit, save and reload, unchanged old profiles, rollback')
+
 a=fixture(['001','B2','Z8'],'original')
 b=fixture(['001','C3','Z9'],'incoming')
 for data in (a,b):
@@ -98,8 +167,8 @@ with tempfile.TemporaryDirectory() as root,sync_playwright() as pw:
     db=Path(root)/'SpoolHolder/Desktop/spools.sqlite'
     start()
     try:
-        errors=[]
-        p.on('pageerror',lambda e:errors.append(str(e)))
+        offline_features()
+        p.set_viewport_size(dict(width=980,height=830))
         preview(a);commit()
         original=download('')
         assert original['inventory']==a['inventory']

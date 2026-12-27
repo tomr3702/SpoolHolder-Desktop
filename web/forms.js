@@ -1,7 +1,8 @@
+import {catalogueChoices} from './lookup.js'
 import {e,button,opt,options,tag,warning,label,line,code,date,link,safetyHelp,empty} from './view.js'
 import {icon,reel,hotend} from './art.js'
 import {products,brands,families,checked} from './catalogue.js'
-import {norm,installed,accepted,tipContext,aceLabels,formatTip,fits,restrictions,guidance,productFor} from './guide.js'
+import {dryingPlan,norm,installed,accepted,tipContext,aceLabels,formatTip,fits,restrictions,guidance,productFor} from './guide.js'
 import {parked,inStorage,life,locations,unitOf,displayLocation,profile,nextCode,at,boxAt,finishes,tips,byId,live,emptyBox,nozzleName} from './model.js'
 
 const heading=(text,side='')=>`<div class="split"><h3>${text}</h3>${side}</div>`
@@ -82,13 +83,29 @@ export function variants(p) {
   return entries.map(x=>button('product',products.indexOf(x),e(x.variant),norm(x.variant)===norm(p.variant)?'chip selected':'chip')).join('')
 }
 
-function visualFields(s,p,locked=false) {
+export function updateChoices(s,p) {
+  for(const [key,base] of [['brand',brands],['material',families],['variant',[]]]) {
+    const values=[...base,...s.profiles.map(x=>x[key]),...catalogueChoices(p,key)]
+    document.getElementById(key+'Choices').innerHTML=choices(values.filter(Boolean)).map(x=>opt(x,x)).join('')
+  }
+}
+
+function visualFields(s,p,locked=false,lookup=!locked) {
   return `${locked?'<div hidden>':''}<div class="pair">
-    ${input('brand','Brand',p.brand,'list="brands" placeholder="Search or type" maxlength="80" required')}
-    ${input('material','Material',p.material,'list="materials" placeholder="e.g. PLA" maxlength="48" required')}</div>
-    ${list('brands',[...brands,...s.profiles.map(p=>p.brand)])}${list('materials',[...families,...s.profiles.map(p=>p.material)])}
-    ${input('variant','Product / variant',p.variant,'placeholder="Optional · e.g. PLA+ or Matte" maxlength="100"')}
+    ${input('brand','Brand',p.brand,'list="brandChoices" placeholder="Search or type" maxlength="80" required')}
+    ${input('material','Material',p.material,'list="materialChoices" placeholder="e.g. PLA" maxlength="48" required')}</div>
+    ${list('brandChoices',[...brands,...s.profiles.map(p=>p.brand)])}${list('materialChoices',[...families,...s.profiles.map(p=>p.material)])}
+    ${input('variant','Product / variant',p.variant,'list="variantChoices" placeholder="Optional · e.g. PLA+ or Matte" maxlength="100"')}
     <div class="chips" id="variants">${variants(p)}</div>${locked?'</div>':''}
+    <datalist id="variantChoices"></datalist>
+    ${lookup?`<details id="lookup" class="help">
+      <summary>Find a colour in SpoolmanDB</summary>
+      <small>Community data · 1.75 mm · 27 Dec 2026</small>
+      <small>Tap to fill the draft. Check the label and swatch before saving. No temperatures or fit imported.</small>
+      <input type="search" name="lookupQuery" aria-label="Search SpoolmanDB" placeholder="Brand, product, colour or ID" maxlength="150">
+      <label><input type="checkbox" name="lookupAll"> Search all brands and products</label>
+      <div id="lookupRows">Opening local catalogue…</div>
+    </details><small id="lookupNote" hidden></small>`:''}
     <div class="pair">${input('colour','Colour name',p.colour,'placeholder="e.g. Signal blue" maxlength="80" required')}
     ${select('finish','Appearance',finishes,p.finish)}</div>
     <div id="published">${published(p)}</div>
@@ -168,7 +185,7 @@ export function profileForm(s,r,shared) {
   return panel('editProfile',shared?'Edit shared profile':'Change this reel',`
     ${shared?warning(`This updates ${total} reel${total===1?'':'s'}, including archived reels. Changing identity keeps earlier tests in history.`):
       '<p>This reel will use the matching profile or a new one. Other reels keep their original settings.</p>'}
-    ${visualFields(s,p)}
+    ${visualFields(s,p,false,!shared)}
     ${select('ace','ACE compatibility',aceLabels,p.ace)}${textarea('notes','Shared printing notes',p.notes,6000)}
     <div id="live-guide">${guideBlock(s,p,true)}</div>${safetyHelp()}
     ${shared && total>1?toggle('shared',`Apply to all ${total} reels`,'required'):''}`,
@@ -398,4 +415,51 @@ export function labelsPanel(s,rows) {
     <div class="label-options">${labels.join('')}</div>`,
     button('close','','Cancel','secondary')+
     button('printLabels','','Print… ('+rows.length+')','primary'))
+}
+
+const dryingStatus={
+  external:['bad','Remove before heating · external only'],
+  unknown:['warn','Check the product label · no verified guide'],
+  separate:['bad','Needs a separate dryer'],
+  below:['warn','Below target · dry separately'],
+  within:['good','In range'],
+  hold:['muted','On hold']
+}
+export function dryingSummary(s,unit,rating) {
+  const plan=dryingPlan(s,unit,rating)
+  if(!plan.loaded) return `<p>No reels in ACE Pro ${unit}</p>`
+  const {target,hours,limits,slots}=plan
+  const partial=slots.some(x=>x.status==='below'||x.status==='separate')
+  const headline=target?`<strong>${target}°C · ${hours}</strong>
+    <p>${partial?'Partial coverage. ':''}Upper limit from ${e(limits.join(', '))}.</p>`:
+    '<strong>Hold off heating</strong><p>Check unknown limits or separate the load before drying.</p>'
+  return `<section class="dry-result">
+    ${target && rating==='check'?'<div class="eyebrow">Verify reel ratings first</div>':''}
+    ${headline}
+    ${target && partial?'<small>Lower heat may leave moisture.</small>':''}</section>
+    <div class="dry-rows">${slots.map(({slot,reel,p,guide,status})=>{
+      if(!reel) return `<div><b>${slot}</b><small>Empty</small></div>`
+      const [tone,message]=dryingStatus[status]
+      return `<div><b>${slot}</b><section><strong>${e(reel.code)} · ${e(p.brand)} ${e(line(p))}</strong>
+        <span class="dry-${tone}">${message}</span>
+        ${guide?`<small>${guide.min}${guide.min===guide.max?'':'–'+guide.max}°C · ${guide.hours} · ${guide.source}</small>`:''}</section></div>`
+    }).join('')}</div>`
+}
+
+export function dryingPanel(s,unit) {
+  const populated=s.reels.some(r=>r.location.startsWith('ace'+unit+'-'))
+  const controls=populated?`<div class="dry-check">
+    <p>Check product, notes and refill carrier. Round down to the lowest rating.</p>
+    ${select('dryRating','Lowest reel rating', {check:'Preview · verify before heating',unknown:'Unknown or below 45°C',45:'45°C',50:'50°C',55:'55°C or higher'},'check')}
+    </div>`:''
+  const sources=populated?`<details class="help"><summary>Guidance & sources · 27 Dec 2026</summary>
+    <p>Manual reference only. One chamber, up to 55°C. Confirm brand and formulation, especially silk. Check third-party silk feed compatibility separately. These ranges describe drying conditions, not safety limits or proof of dryness.</p>
+    <p>Reopen after a slot change. During printing, Anycubic caps time at 24 h. eSUN advises 5°C lower for its own direct-feed table. Check the product before printing.</p>
+    <div class="links">${link('https://help.anycubic.com/en/fdm-3d-printer/ace-pro/ace-pro-dryerguide','Anycubic ACE Pro')}
+    ${link('https://www.sunlu.com/wiki/quick-start-guide-new-user-fdm','SUNLU')}
+    ${link('https://www.esun3d.com/wiki/pla-vs-petg','eSUN')}
+    ${link('https://www.esun3d.com/wiki/how-filament-dryers-work','eSUN direct feed')}</div></details>`:''
+  return `<div class="dry-head"><strong id="dry-title">ACE Pro ${unit} · Pre-drying</strong>
+    <button type="button" aria-label="Close drying settings">${icon('close',18)}</button></div>
+    <div id="dry-summary" aria-live="polite">${dryingSummary(s,unit,'check')}</div>${controls}${sources}`
 }

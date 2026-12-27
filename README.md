@@ -23,3 +23,7 @@ Each Windows profile stores its database at `%LOCALAPPDATA%\SpoolHolder\Desktop\
 ## Credits and terms
 
 See [catalogue notes and sources](docs/CATALOGUE.md). Reference settings are suggestions. Check the exact material and printer instructions. The Windows package includes Node.js from the OpenJS Foundation and its third-party notices in `Build/runtime/LICENSE`. Microsoft WebView2 SDK components are accompanied by `Build/WebView2/LICENSE.txt` and `Build/WebView2/NOTICE.txt`. The inventory service uses Node built-ins and has no npm dependencies. No open-source licence is granted for the application by this repository.
+
+### 1.3.0 private preview
+
+Use Add reel → Find a colour in SpoolmanDB for offline colour lookup. Each ACE Pro thermometer shows manual pre-drying guidance. See [catalogue notes](docs/CATALOGUE.md) for precautions. Collection → Labels prints selected active IDs on A4. Import review includes archived IDs and shows additions, replacements and removals before you confirm. Export your inventory before changing builds. The backup format remains version 1.

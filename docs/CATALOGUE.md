@@ -45,3 +45,9 @@ The two original Workshop Yellow vectors are served directly. Their SHA-256 dige
 | --- | --- |
 | web/mark.svg | fbf53b1a4ac713a662762c2fddcd8eb38e9235dc4d9d0e9ed869973df9c09985 |
 | web/lockup.svg | 747ecf62407fa9d03f2cadcfe6f761a652fe47a8a0a7674b747f62497acae443 |
+
+## Community colours and pre-drying
+
+Add reel → Find a colour in SpoolmanDB searches 7,021 local 1.75 mm entries from 92 brands. The [SpoolmanDB snapshot](https://github.com/Donkie/SpoolmanDB/tree/cda62b99cfb0879a21124ab6219365f3e8677879) carries its MIT notice in web/spooldb.js. Search by product, colour, hex or source ID. Choosing a result fills an editable draft. Check the palette, feed compatibility and notes before saving. The community data supplies no temperature settings.
+
+On Printer, open the thermometer beside each ACE Pro for a chamber estimate and individual slot guidance. Check the label and carrier first. Select the lowest reel rating, rounding down. Choose Unknown if unsure. A partial result means some reels need separate drying. Open Guidance & sources for the reference ranges. Nothing controls the hardware.

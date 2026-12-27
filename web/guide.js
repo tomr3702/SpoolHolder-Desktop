@@ -124,3 +124,55 @@ export function guidance(s,p,preferred) {
   }
   return base
 }
+
+// Pre-drying references for the original ACE Pro. Upper values are guidance,
+// never certified spool ratings. Keep product matching deliberately narrow.
+const dryGuide=(source,min,max,hours)=>({source,min,max,hours})
+function dryingGuide(p) {
+  const brand=norm(p.brand), material=norm(p.material)
+  const variant=norm(p.variant || material)
+  if(p.finish==='silk' && !variant.includes('silk')) return null
+  if(material==='petg' && variant==='petg') {
+    if(brand==='esun') return dryGuide('eSUN',60,60,'over 8 h')
+    if(brand==='sunlu') return dryGuide('SUNLU',60,65,'6–8 h')
+    return dryGuide('Generic PETG',55,60,'6–8 h')
+  }
+  if(material==='abs' && variant==='abs') return dryGuide('Generic ABS',70,80,'6–8 h')
+  if(!['pla','pla+'].includes(material)) return null
+  if(['silk pla','pla silk','silk pla+ tri-color','silk pla+ tri-colour','tri silk pla'].includes(variant))
+    return brand==='sunlu' ? dryGuide('SUNLU silk family',50,55,'6–8 h') : null
+  if(!['pla','pla+','pla plus','standard pla','pla high speed','high speed pla'].includes(variant)) return null
+  if(brand==='esun' && ['pla+','pla plus'].includes(variant)) return dryGuide('eSUN',50,50,'8–12 h')
+  if(brand==='sunlu') return dryGuide('SUNLU',50,55,'6–8 h')
+  return dryGuide('Generic PLA',45,50,'6–8 h')
+}
+
+export function dryingPlan(state,unit,rating='check') {
+  const slots=[1,2,3,4].map(slot=>{
+    const reel=state.reels.find(r=>r.location==='ace'+unit+'-'+slot && r.life!=='empty')
+    if(!reel) return {slot}
+    const p=state.profiles.find(x=>x.id===reel.profile)
+    const blocked=fits(reel,p)==='external' || /^(tpu|tpe|pva|hips)/.test(norm(p.material))
+    return {slot,reel,p,blocked,guide:dryingGuide(p)}
+  })
+  const loaded=slots.filter(x=>x.reel)
+  const cap=rating==='check'?55:Math.min(55,Number(rating))
+  const hold=!loaded.length || !cap || loaded.some(x=>x.blocked || !x.guide)
+  const ceiling=hold?null:Math.min(cap,...loaded.map(x=>x.guide.max))
+  // Lowest setpoint meeting the most minimums without exceeding any upper value.
+  const reachable=hold?[]:loaded.filter(x=>x.guide.min<=ceiling)
+  const target=reachable.length ? Math.max(...reachable.map(x=>x.guide.min)) : null
+  const limits=loaded.filter(x=>x.guide?.max===ceiling).map(x=>x.reel.code)
+  if(ceiling===cap) limits.push(cap===55?'ACE Pro':'reel rating')
+  for(const row of loaded) {
+    if(row.blocked) row.status='external'
+    else if(!row.guide) row.status='unknown'
+    else if(row.guide.min>55) row.status='separate'
+    else if(!target) row.status='hold'
+    else row.status=row.guide.min>target?'below':'within'
+  }
+  const hours=new Set(reachable.map(x=>x.guide.hours))
+  // 8 h is the sole overlap between 6–8 h and 8–12 h.
+  const duration=hours.size===2?'8 h':reachable[0]?.guide.hours
+  return {slots,loaded:loaded.length,target,limits,hours:duration}
+}

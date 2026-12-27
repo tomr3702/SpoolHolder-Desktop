@@ -11,7 +11,7 @@ import {summary} from './web/model.js'
 const home=dirname(fileURLToPath(import.meta.url))
 const web=join(home,'web')
 const resources=new Set(['index.html','manifest.webmanifest','mark.svg','lockup.svg','icon-192.png','icon-512.png',
-  'app.js','art.js','view.js','forms.js','guide.js','model.js','catalogue.js','style.css'])
+  'app.js','art.js','view.js','forms.js','guide.js','model.js','catalogue.js','lookup.js','spooldb.js','style.css'])
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
   '.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'}
 const MAX=8*1024*1024

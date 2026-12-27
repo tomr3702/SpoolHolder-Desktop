@@ -103,7 +103,8 @@ function aceGroup(s,i) {
   return `<section class="unit ${active?'':'inactive'}" aria-label="ACE Pro ${i}">
     <div class="section-heading">
       <h2>${icon('ace',22)} ACE Pro ${i}</h2>
-      <span>${active?tag('Active','on'):tag('Inactive')}<small>${count} / 4 loaded</small></span>
+      <span>${active?tag('Active','on'):tag('Inactive')}<small>${count} / 4 loaded</small>
+        ${button('drying',i,icon('heat',20),'dry-action','Recommended drying settings for ACE Pro '+i,'aria-haspopup="dialog" aria-expanded="false"')}</span>
     </div>
     <div class="bays">${slots.map((loc,index)=>{
       const r=at(s,loc)

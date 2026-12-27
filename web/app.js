@@ -1,3 +1,4 @@
+import {loadLookup,lookupRow,results} from './lookup.js'
 import {icon,reel} from './art.js'
 import {products} from './catalogue.js'
 import {installed,fits,restrictions,guidance,exactProfile,productFor,within} from './guide.js'
@@ -69,6 +70,7 @@ function renderRemoved(form) {
     <option value="keep">Keep as inactive</option><option value="store">Move to storage</option></select></label>`:''
 }
 function render() {
+  closeDrying()
   endDrag()
   const target=activePage()
   document.title=state.configured ? `${target[0].toUpperCase()+target.slice(1)} · Spool Holder` : 'Set up · Spool Holder'
@@ -133,6 +135,21 @@ function show(html,context={},force=false) {
   dirty=false
   if(!drawer.open) drawer.showModal()
   document.body.classList.add('modal')
+  const lookup=drawer.querySelector('#lookup')
+  if(lookup) {
+    lookup.ontoggle=()=>{
+      if(!lookup.open || !lookup.isConnected) return
+      renderLookup(lookup.closest('form'))
+      lookup.scrollIntoView({block:'nearest'})
+    }
+    loadLookup().then(()=>{
+      if(lookup.isConnected) forms.updateChoices(state,details(lookup.closest('form')))
+      if(lookup.isConnected && lookup.open) {
+        renderLookup(lookup.closest('form'))
+        lookup.scrollIntoView({block:'nearest'})
+      }
+    }).catch(()=>{ lookup.querySelector('#lookupRows').textContent='Catalogue unavailable. Type your own values.' })
+  }
   drawer.querySelector('.drawer-body').scrollTop=0
   drawer.querySelector('[autofocus],.drawer-head button')?.focus({preventScroll:true})
 }
@@ -164,6 +181,32 @@ function details(form) {
     ace:get(form,'ace'),notes:get(form,'notes')
   }
 }
+function renderLookup(form,limit=12) {
+  if(!lookupRow(0) || !form?.querySelector('#lookup[open]')) return
+  if(limit===12) $('#lookupRows').scrollTop=0
+  ctx.limit=limit
+  $('#lookupRows').innerHTML=results(details(form),get(form,'lookupQuery'),checked(form,'lookupAll'),limit)
+}
+function prefill(form,key) {
+  const x=lookupRow(key)
+  if(!x || !form.querySelector('#lookup[open]') || ctx.shared || ctx.source) return
+  if(get(form,'colour') && !confirm('Replace the draft product, colour and swatches? Check notes and fit before saving.')) return
+  for(const name of ['brand','material','variant','colour','finish']) put(form,name,x[name])
+  const [hex,...extra]=x.palette
+  for(const name of ['hex','picker','printerHex']) put(form,name,hex)
+  $('#bands').innerHTML=forms.bandFields(extra)
+  ctx.hexEdited=false
+  ctx.finishEdited=false
+  if(form.id==='addReel' && !ctx.aceEdited) ctx.aceEdited='unknown'
+  dirty=true
+  $('#lookup').open=false
+  refreshPreview(form,'product')
+  const note=$('#lookupNote')
+  note.hidden=false
+  note.textContent='SpoolmanDB · Check appearance, printer hex and fit. Source ID: '+x.ids.join(', ')
+  $('#lookup summary').focus({preventScroll:true})
+  $('#lookup').scrollIntoView({block:'nearest'})
+}
 function refreshPreview(form,name) {
   if(!['addReel','editProfile'].includes(form.id) || !field(form,'brand')) return
   const p=details(form)
@@ -171,8 +214,11 @@ function refreshPreview(form,name) {
   const preview=exact || p
   if(validHex(p.hex)) $('#live-reel').innerHTML=reel(p)
   const identityChanged=['brand','material','variant','colour','finish','product','band','swatch','picker','hex'].includes(name)
-  if(identityChanged && !ctx.aceEdited && form.id==='addReel') put(form,'ace',exact?.ace || restrictions(p,installed(state)).ace)
+  if(identityChanged && $('#lookupNote')) $('#lookupNote').hidden=true
+  if(identityChanged && form.id==='addReel') put(form,'ace',exact?.ace || ctx.aceEdited || restrictions(p,installed(state)).ace)
   if(['brand','material','variant','product'].includes(name)) {
+    renderLookup(form)
+    if($('#lookup') && lookupRow(0)) forms.updateChoices(state,p)
     $('#variants').innerHTML=forms.variants(p)
     $('#published').innerHTML=forms.published(p)
   }
@@ -377,6 +423,7 @@ function handleInput(el) {
     printerDraft=aces===state.aces?null:{aces,removed:get(form,'removed'),affected:affectedIds(aces)}
     return
   }
+  if(name==='lookupAll'||name==='lookupQuery') return renderLookup(form)
   if(name==='query') {
     if(form.id==='load') $('#load-list').innerHTML=forms.loadRows(state,ctx.loc,el.value)
     if(form.id==='profiles') $('#profile-list').innerHTML=forms.profileOptions(state,el.value)
@@ -391,7 +438,7 @@ function handleInput(el) {
   if(name==='code' && /^[a-z0-9]+$/i.test(el.value)) el.value=el.value.toUpperCase()
   if(name==='place' && byId(state.box,el.value)) put(form,'home',el.value)
   if(!['addReel','editProfile'].includes(form.id) || !field(form,'brand')) return
-  if(name==='ace') ctx.aceEdited=true
+  if(name==='ace') ctx.aceEdited=el.value
   if(name==='printerHex') ctx.hexEdited=true
   if(name==='picker') setColour(form,asHex(el.value))
   if(name==='hex' && validHex(asHex(el.value))) {
@@ -421,6 +468,66 @@ async function copyHex(btn,key) {
   btn.textContent='Copied '+key
   setTimeout(()=>{btn.innerHTML=key+' '+icon('copy',15)},1800)
 }
+// A single non-modal reference next to its trigger in keyboard order.
+let drying=null
+function closeDrying(restore=false) {
+  if(!drying) return
+  const {trigger,pop}=drying
+  drying=null
+  pop.remove()
+  trigger.setAttribute('aria-expanded','false')
+  if(restore) trigger.focus({preventScroll:true})
+}
+function positionDrying() {
+  if(!drying) return
+  const {trigger,pop}=drying
+  const r=trigger.getBoundingClientRect()
+  const height=document.documentElement.clientHeight
+  if(r.bottom<0 || r.top>height) return closeDrying()
+  const nav=$('nav')
+  const edge=nav && getComputedStyle(nav).position==='fixed'?nav.getBoundingClientRect().top:height
+  const below=edge-r.bottom-16, above=r.top-16
+  const up=above>below && below<Math.min(360,height*.46)
+  pop.style.maxHeight=Math.min(360,height*.46,up?above:below)+'px'
+  pop.style.top=up?'auto':r.bottom+6+'px'
+  pop.style.bottom=up?height-r.top+6+'px':'auto'
+  pop.style.left=Math.max(10,Math.min(r.right,document.documentElement.clientWidth-10)-pop.offsetWidth)+'px'
+}
+function toggleDrying(trigger) {
+  const same=drying?.trigger===trigger
+  closeDrying()
+  if(same) return
+  const unit=Number(trigger.dataset.key)
+  const pop=document.createElement('section')
+  pop.id='drying'
+  pop.setAttribute('role','dialog')
+  pop.setAttribute('aria-labelledby','dry-title')
+  pop.innerHTML=forms.dryingPanel(state,unit)
+  trigger.closest('.section-heading').after(pop)
+  trigger.setAttribute('aria-expanded','true')
+  drying={trigger,pop}
+  pop.querySelector('button').onclick=()=>closeDrying(true)
+  pop.oninput=event=>{
+    if(event.target.name==='dryRating') {
+      $('#dry-summary').innerHTML=forms.dryingSummary(state,unit,event.target.value)
+      pop.scrollTop=0
+    }
+  }
+  positionDrying()
+  pop.querySelector('button').focus({preventScroll:true})
+}
+function dismissOutside(event) {
+  if(drying && !drying.trigger.contains(event.target) && !drying.pop.contains(event.target)) closeDrying()
+}
+document.addEventListener('pointerdown',dismissOutside,true)
+document.addEventListener('focusin',dismissOutside)
+document.addEventListener('keydown',event=>{
+  if(event.target.name==='lookupQuery' && event.key==='Enter') event.preventDefault()
+  if(drying && event.key==='Escape') closeDrying(true)
+})
+window.addEventListener('resize',positionDrying)
+window.addEventListener('scroll',positionDrying,{passive:true})
+
 async function handleButton(btn) {
   const {act,key}=btn.dataset
   const form=current()
@@ -428,6 +535,8 @@ async function handleButton(btn) {
   const n=state && partBy(key)
   const b=state && byId(state.box,key)
   switch(act) {
+    case 'prefill': return prefill(form,key)
+    case 'moreColours': return renderLookup(form,ctx.limit+24)
     case 'cancelConfigure':
       printerDraft=null
       render()
@@ -436,6 +545,7 @@ async function handleButton(btn) {
       if(close()) { editingSetup=false; return sync(true) }
       return
     case 'close': close(); return
+    case 'drying': return toggleDrying(btn)
     case 'jump': $('#nozzles').focus(); $('#nozzles').scrollIntoView({block:'start'}); return
     case 'add': return addPanel(key || 'storage')
     case 'detail': return show(forms.detailForm(state,r),{r})
